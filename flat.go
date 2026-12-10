@@ -170,6 +170,7 @@ func (f *FlatBackend) extract(destDir, ptar string) error {
 	if err != nil {
 		return err
 	}
+	defer repo.Close()
 
 	locopts := locate.NewDefaultLocateOptions()
 	snapids, err := locate.LocateSnapshotIDs(repo, locopts)
