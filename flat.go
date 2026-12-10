@@ -170,6 +170,7 @@ func (f *FlatBackend) extract(destDir, ptar string) error {
 	if err != nil {
 		return err
 	}
+	defer repo.Close()
 
 	locopts := locate.NewDefaultLocateOptions()
 	snapids, err := locate.LocateSnapshotIDs(repo, locopts)
@@ -216,6 +217,10 @@ func (f *FlatBackend) extract(destDir, ptar string) error {
 	}
 
 	if err := os.Rename(tmpdir+"/content", destDir); err != nil {
+		// another process extracted it first
+		if fi, serr := os.Stat(destDir); serr == nil && fi.IsDir() {
+			return nil
+		}
 		return fmt.Errorf("failed to rename: %w", err)
 	}
 
