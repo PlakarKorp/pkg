@@ -95,11 +95,11 @@ func TestFetchRecipeInstallError(t *testing.T) {
 		{
 			name: "signature unreachable",
 			files: map[string]string{
-				"recipe.yaml":             testRecipe,
-				"recipe.yaml" + sigSuffix: "status:500",
+				"recipe.yaml":                   testRecipe,
+				"recipe.yaml" + SignatureSuffix: "status:500",
 			},
 			artifact: ArtifactSignature,
-			file:     "recipe.yaml" + sigSuffix,
+			file:     "recipe.yaml" + SignatureSuffix,
 			status:   http.StatusInternalServerError,
 			cause:    ErrUnexpectedStatus,
 		},
