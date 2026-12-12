@@ -30,8 +30,8 @@ import (
 var (
 	ErrUnsigned       = errors.New("package is not signed")
 	ErrNameMismatch   = errors.New("signature covers a different file")
-	ErrDigestMismatch = errors.New("package contents do not match the signed checksum")
-	ErrNoChecksum     = errors.New("signature carries no checksum")
+	ErrDigestMismatch = gosignify.ErrDigestMismatch
+	ErrNoChecksum     = gosignify.ErrNoChecksum
 	ErrBadChecksum    = errors.New("unusable signed checksum")
 )
 
