@@ -135,3 +135,54 @@ func TestLoadTrustDirErrors(t *testing.T) {
 		}
 	})
 }
+
+// Key numbers are random, not unique: a signature must verify if any trusted
+// key with its key number holds the right ed25519 key.
+func TestTrustStoreVerifyTriesEveryKeyWithTheKeyNum(t *testing.T) {
+	pk, _, raw := signedArtifact(t, "pkg.ptar", []byte("x"))
+
+	sig, err := gosignify.ParseSignature(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	impostor := func(name string) *TrustedKey {
+		k, _, err := gosignify.GenerateKey(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		k.KeyNum = pk.KeyNum
+		return &TrustedKey{Name: name, Key: k, Scopes: []*Scope{mustScope(t, testOrigin)}}
+	}
+	genuine := &TrustedKey{Name: "genuine", Key: pk, Scopes: []*Scope{mustScope(t, testOrigin)}}
+
+	cases := []struct {
+		name string
+		keys []*TrustedKey
+		want *TrustedKey
+	}{
+		{"impostor first", []*TrustedKey{impostor("a"), genuine}, genuine},
+		{"impostor last", []*TrustedKey{genuine, impostor("a")}, genuine},
+		{"only impostors", []*TrustedKey{impostor("a"), impostor("b")}, nil},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := NewTrustStore(tc.keys...).Verify(testOrigin, sig.Message, sig)
+
+			if tc.want == nil {
+				if !errors.Is(err, gosignify.ErrBadSignature) {
+					t.Errorf("got %v, want ErrBadSignature", err)
+				}
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("Verify: %v", err)
+			}
+			if got != tc.want {
+				t.Errorf("verified by %q, want %q", got.Name, tc.want.Name)
+			}
+		})
+	}
+}
