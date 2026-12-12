@@ -19,6 +19,7 @@ package signify
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -131,7 +132,7 @@ func LoadTrustDir(dir string) ([]*TrustedKey, error) {
 
 		path := filepath.Join(dir, e.Name())
 
-		data, err := os.ReadFile(path)
+		data, err := readTrustFile(path)
 		if err != nil {
 			return nil, err
 		}
@@ -158,7 +159,7 @@ func LoadTrustDir(dir string) ([]*TrustedKey, error) {
 
 // One scope per line; blank lines and "#" comments ignored.
 func loadScopes(path string) ([]*Scope, error) {
-	data, err := os.ReadFile(path)
+	data, err := readTrustFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, nil
@@ -183,4 +184,27 @@ func loadScopes(path string) ([]*Scope, error) {
 	}
 
 	return scopes, nil
+}
+
+// Bounds each file read from a trust dir: a key is two short lines and a
+// scope file a handful of URLs.
+const maxTrustFileSize = 64 << 10
+
+func readTrustFile(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+
+	data, err := io.ReadAll(io.LimitReader(f, maxTrustFileSize+1))
+	if err != nil {
+		return nil, err
+	}
+
+	if len(data) > maxTrustFileSize {
+		return nil, fmt.Errorf("%s: larger than %d bytes", path, maxTrustFileSize)
+	}
+
+	return data, nil
 }
