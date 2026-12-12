@@ -320,7 +320,7 @@ func (f *FlatBackend) Load(pkg *Package, rd io.Reader, sig []byte) error {
 }
 
 func (f *FlatBackend) sigpath(pkg *Package) string {
-	return filepath.Join(f.pkgdir, pkg.Filename()+sigSuffix)
+	return filepath.Join(f.pkgdir, pkg.Filename()+SignatureSuffix)
 }
 
 func (f *FlatBackend) Signature(pkg *Package) ([]byte, error) {
@@ -376,7 +376,7 @@ func (f *FlatBackend) unload(pkgfile, extracted string) error {
 
 	// Removed too, so a later install of the same version cannot inherit
 	// the previous one's signature.
-	if rmerr := os.Remove(pkgfile + sigSuffix); rmerr != nil && !os.IsNotExist(rmerr) {
+	if rmerr := os.Remove(pkgfile + SignatureSuffix); rmerr != nil && !os.IsNotExist(rmerr) {
 		err = errors.Join(err, rmerr)
 	}
 

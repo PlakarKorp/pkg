@@ -134,7 +134,7 @@ func TestNoVerifierSkipsSignatureFetch(t *testing.T) {
 	require.NoError(t, err)
 
 	for _, p := range requested {
-		require.False(t, strings.HasSuffix(p, sigSuffix), "fetched %s with no Verifier configured", p)
+		require.False(t, strings.HasSuffix(p, SignatureSuffix), "fetched %s with no Verifier configured", p)
 	}
 }
 
@@ -158,7 +158,7 @@ func TestSignatureFetchFailureIsNotUnsigned(t *testing.T) {
 			mux.HandleFunc("/community/"+PLUGIN_API_VERSION+"/s3/recipe.yaml", func(w http.ResponseWriter, r *http.Request) {
 				fmt.Fprint(w, testRecipe)
 			})
-			mux.HandleFunc("/community/"+PLUGIN_API_VERSION+"/s3/recipe.yaml"+sigSuffix, func(w http.ResponseWriter, r *http.Request) {
+			mux.HandleFunc("/community/"+PLUGIN_API_VERSION+"/s3/recipe.yaml"+SignatureSuffix, func(w http.ResponseWriter, r *http.Request) {
 				w.WriteHeader(tt.status)
 			})
 			srv := httptest.NewServer(mux)

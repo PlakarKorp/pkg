@@ -338,7 +338,7 @@ func (p *Manager) Add(target string, opts *AddOptions) error {
 	defer fp.Close()
 
 	// A local artifact carries its signature as a sibling file.
-	sig, err := os.ReadFile(target + sigSuffix)
+	sig, err := os.ReadFile(target + SignatureSuffix)
 	if err != nil && !os.IsNotExist(err) {
 		return err
 	}
@@ -438,7 +438,7 @@ func (p *Manager) FetchRecipe(name string, opts *FetchOptions) (*Recipe, error) 
 	// verified before it is parsed.
 	sig, err := p.fetchsig(repo, s)
 	if err != nil {
-		return nil, fail(ArtifactSignature, s+sigSuffix, err)
+		return nil, fail(ArtifactSignature, s+SignatureSuffix, err)
 	}
 
 	resp, err := p.fetch(repo, s, false)
@@ -472,7 +472,7 @@ func (p *Manager) fetchsig(url *url.URL, endpoint string) ([]byte, error) {
 		return nil, nil
 	}
 
-	resp, err := p.fetch(url, endpoint+sigSuffix, false)
+	resp, err := p.fetch(url, endpoint+SignatureSuffix, false)
 	if errors.Is(err, ErrNotFound) {
 		return nil, nil
 	}
@@ -542,7 +542,7 @@ func (p *Manager) fetchbinary(name, version, edition string, container bool) err
 	// of megabytes.
 	sig, err := p.fetchsig(repo, s)
 	if err != nil {
-		return fail(ArtifactSignature, s+sigSuffix, err)
+		return fail(ArtifactSignature, s+SignatureSuffix, err)
 	}
 
 	resp, err := p.fetch(repo, s, p.binaryNeedsAuth)

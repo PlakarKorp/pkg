@@ -51,7 +51,7 @@ func writeLocalPkg(t *testing.T, dir, name string, content, sig []byte) string {
 	target := filepath.Join(dir, pkg.Filename())
 	require.NoError(t, os.WriteFile(target, content, 0644))
 	if sig != nil {
-		require.NoError(t, os.WriteFile(target+sigSuffix, sig, 0644))
+		require.NoError(t, os.WriteFile(target+SignatureSuffix, sig, 0644))
 	}
 
 	return target

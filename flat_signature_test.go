@@ -67,7 +67,7 @@ func TestListIgnoresSignatures(t *testing.T) {
 
 	pkg := testPkg("s3")
 	touch(t, pkgdir, pkg.Filename())
-	touch(t, pkgdir, pkg.Filename()+sigSuffix)
+	touch(t, pkgdir, pkg.Filename()+SignatureSuffix)
 
 	var got []string
 	for p, err := range be.List("") {

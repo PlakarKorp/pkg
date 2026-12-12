@@ -27,7 +27,8 @@ var ErrUnverified = errors.New("package signature verification failed")
 // Not a URL, so that no URL-scoped trust can match it.
 const LocalOrigin = "local"
 
-const sigSuffix = ".sum.sig"
+// SignatureSuffix is appended to an artifact's name to name its signature.
+const SignatureSuffix = ".sum.sig"
 
 // Bounds how much of a signature response is read, so a hostile registry
 // cannot stream indefinitely into memory.
