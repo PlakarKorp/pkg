@@ -186,3 +186,41 @@ func TestTrustStoreVerifyTriesEveryKeyWithTheKeyNum(t *testing.T) {
 		})
 	}
 }
+
+// A trust dir file is read whole, so a huge one must be refused rather than
+// read into memory, even when its content would otherwise parse.
+func TestLoadTrustDirRejectsLargeFiles(t *testing.T) {
+	padding := strings.Repeat("#"+strings.Repeat("x", 63)+"\n", 1<<14)
+
+	cases := []struct {
+		name    string
+		padded  string
+		wantErr bool
+	}{
+		{"small files", "", false},
+		{"large key", "k.pub", true},
+		{"large scope", "k.scope", true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			files := map[string]string{
+				"k.pub":   string(fixture(t, "other.pub")),
+				"k.scope": "https://example.com/dist/\n",
+			}
+			if tc.padded != "" {
+				files[tc.padded] += padding
+			}
+
+			dir := t.TempDir()
+			for name, data := range files {
+				writeFile(t, filepath.Join(dir, name), data)
+			}
+
+			_, err := LoadTrustDir(dir)
+			if (err != nil) != tc.wantErr {
+				t.Errorf("LoadTrustDir: %v, want error %v", err, tc.wantErr)
+			}
+		})
+	}
+}
