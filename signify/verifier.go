@@ -20,7 +20,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"path/filepath"
 	"strings"
 
 	gosignify "github.com/PlakarKorp/go-signify"
@@ -167,23 +166,6 @@ func BuiltinKeys() []*TrustedKey {
 	}
 
 	return keys
-}
-
-// LoadTrustStore builds this run's trust store: the compiled-in keys plus any
-// the user added under configDir.
-func LoadTrustStore(configDir string) (*TrustStore, error) {
-	store := NewTrustStore(BuiltinKeys()...)
-
-	userKeys, err := LoadTrustDir(filepath.Join(configDir, "trust"))
-	if err != nil {
-		return nil, err
-	}
-
-	for _, k := range userKeys {
-		store.Add(k)
-	}
-
-	return store, nil
 }
 
 // AllowUnsigned returns a Verifier that accepts an artifact shipped without a
