@@ -80,7 +80,7 @@ func TestVerifyRejectsTamperedArtifact(t *testing.T) {
 		strings.NewReader("this is NOT the artifact content\n"),
 	)
 
-	if !errors.Is(err, gosignify.ErrDigestMismatch) {
+	if !errors.Is(err, ErrDigestMismatch) {
 		t.Errorf("got %v, want ErrDigestMismatch", err)
 	}
 }
@@ -97,8 +97,8 @@ func TestVerifyRejectsSubstitutedPackage(t *testing.T) {
 		bytes.NewReader(fixture(t, artifactName)),
 	)
 
-	if !errors.Is(err, ErrNameMismatch) {
-		t.Errorf("got %v, want ErrNameMismatch", err)
+	if !errors.Is(err, ErrNameMismatch) || !errors.Is(err, ErrNoChecksum) {
+		t.Errorf("got %v, want ErrNameMismatch wrapping ErrNoChecksum", err)
 	}
 }
 
