@@ -116,13 +116,22 @@ func (t *TrustStore) Verify(origin string, msg []byte, sig *gosignify.Signature)
 // absence is more likely a mistake than intent. A key may not take the name
 // of a builtin key.
 func LoadTrustDir(dir string) ([]*TrustedKey, error) {
-	entries, err := os.ReadDir(dir)
+	f, err := os.Open(dir)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
 	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, nil
-		}
 		return nil, err
 	}
+	defer f.Close()
+
+	entries, err := f.ReadDir(-1)
+	if err != nil {
+		return nil, err
+	}
+	slices.SortFunc(entries, func(a, b os.DirEntry) int {
+		return strings.Compare(a.Name(), b.Name())
+	})
 
 	var keys []*TrustedKey
 
