@@ -112,8 +112,8 @@ func (t *TrustStore) Verify(origin string, msg []byte, sig *gosignify.Signature)
 }
 
 // LoadTrustDir reads every *.pub in dir, with scopes from a <key>.scope
-// sidecar. A key with no sidecar is authorised for nothing: scoping is not
-// optional, and its absence is more likely a mistake than intent.
+// sidecar. A key with no sidecar is an error: scoping is not optional, and its
+// absence is more likely a mistake than intent.
 func LoadTrustDir(dir string) ([]*TrustedKey, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -161,9 +161,6 @@ func LoadTrustDir(dir string) ([]*TrustedKey, error) {
 func loadScopes(path string) ([]*Scope, error) {
 	data, err := readTrustFile(path)
 	if err != nil {
-		if os.IsNotExist(err) {
-			return nil, nil
-		}
 		return nil, err
 	}
 
