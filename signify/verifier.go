@@ -185,3 +185,15 @@ func LoadTrustStore(configDir string) (*TrustStore, error) {
 
 	return store, nil
 }
+
+// AllowUnsigned returns a Verifier that accepts an artifact shipped without a
+// signature when allow says so, and hands every other artifact to v. A signed
+// artifact is always verified, so a bad signature stays fatal.
+func AllowUnsigned(v pkg.Verifier, allow func(*pkg.Artifact) bool) pkg.Verifier {
+	return pkg.VerifierFunc(func(artifact *pkg.Artifact, rd io.Reader) error {
+		if len(artifact.Signature) == 0 && allow(artifact) {
+			return nil
+		}
+		return v.Verify(artifact, rd)
+	})
+}
