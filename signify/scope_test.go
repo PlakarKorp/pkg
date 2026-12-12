@@ -102,3 +102,12 @@ func TestScopeRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestScopeStringZeroValue(t *testing.T) {
+	if got := (&Scope{}).String(); got != "" {
+		t.Errorf("String of an empty scope = %q, want empty", got)
+	}
+	if (&Scope{}).Matches("https://example.com/") {
+		t.Error("an empty scope must match nothing")
+	}
+}
