@@ -38,7 +38,6 @@ func TestLoadTrustDir(t *testing.T) {
 	writeFile(t, filepath.Join(dir, "scoped.pub"), pub)
 	writeFile(t, filepath.Join(dir, "scoped.scope"),
 		"# registry\n\n  https://example.com/dist/  \nlocal\n")
-	writeFile(t, filepath.Join(dir, "unscoped.pub"), string(fixture(t, "plakar-20260815.pub")))
 	writeFile(t, filepath.Join(dir, "README"), "not a key")
 	if err := os.Mkdir(filepath.Join(dir, "subdir.pub"), 0o755); err != nil {
 		t.Fatal(err)
@@ -48,8 +47,8 @@ func TestLoadTrustDir(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadTrustDir: %v", err)
 	}
-	if len(keys) != 2 {
-		t.Fatalf("got %d keys, want 2", len(keys))
+	if len(keys) != 1 {
+		t.Fatalf("got %d keys, want 1", len(keys))
 	}
 
 	byName := map[string]*TrustedKey{}
@@ -72,14 +71,6 @@ func TestLoadTrustDir(t *testing.T) {
 	}
 	if scoped.Authorises("https://other.example/") {
 		t.Error("scoped key authorises an origin outside its scope")
-	}
-
-	unscoped := byName["unscoped"]
-	if unscoped == nil {
-		t.Fatal("missing key 'unscoped'")
-	}
-	if len(unscoped.Scopes) != 0 || unscoped.Authorises(LocalScope) {
-		t.Error("a key without a .scope sidecar must be authorised for nothing")
 	}
 }
 
@@ -121,6 +112,14 @@ func TestLoadTrustDirErrors(t *testing.T) {
 		}
 		if err != nil && !strings.Contains(err.Error(), "k.scope:3") {
 			t.Errorf("error should give file:line, got %v", err)
+		}
+	})
+
+	t.Run("missing scope", func(t *testing.T) {
+		dir := t.TempDir()
+		writeFile(t, filepath.Join(dir, "k.pub"), string(fixture(t, "other.pub")))
+		if _, err := LoadTrustDir(dir); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("got %v, want ErrNotExist", err)
 		}
 	})
 
