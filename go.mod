@@ -3,6 +3,7 @@ module github.com/PlakarKorp/pkg
 go 1.26.10
 
 require (
+	github.com/PlakarKorp/go-signify v0.1.0
 	github.com/PlakarKorp/integration-sdk v1.1.6
 	github.com/PlakarKorp/integrations/fs v1.1.12
 	github.com/PlakarKorp/integrations/ptar v1.1.3-0.20261117104921-4ab1dbbeb267
@@ -31,6 +32,7 @@ require (
 	github.com/cockroachdb/swiss v0.0.0-20260820225851-333444432258 // indirect
 	github.com/cockroachdb/tokenbucket v0.0.0-20250429170803-42689b6311bb // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
+	github.com/ebfe/bcrypt_pbkdf v0.0.0-20140212075826-3c8d2dcb253a // indirect
 	github.com/ericlagergren/polyval v0.0.0-20220411101811-e25bc10ba391 // indirect
 	github.com/ericlagergren/subtle v0.0.0-20220507045147-890d697da010 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
