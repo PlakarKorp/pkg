@@ -86,18 +86,25 @@ func (t *TrustStore) Verify(origin string, msg []byte, sig *gosignify.Signature)
 		return nil, fmt.Errorf("%w: %s", ErrNoTrustedKey, origin)
 	}
 
+	var errs []error
+
 	for _, k := range candidates {
 		if k.Key.KeyNum != sig.KeyNum {
 			continue
 		}
 
+		// Key numbers are random, not unique: another key may
+		// claim this signature too.
 		if err := k.Key.Verify(msg, sig); err != nil {
-			// Key numbers are unique, so no other key claims
-			// this signature.
-			return nil, fmt.Errorf("%w: %s", err, k.Name)
+			errs = append(errs, fmt.Errorf("%w: %s", err, k.Name))
+			continue
 		}
 
 		return k, nil
+	}
+
+	if len(errs) > 0 {
+		return nil, errors.Join(errs...)
 	}
 
 	return nil, fmt.Errorf("%w: signed by unknown key %s", ErrUntrusted, sig.KeyNum)
