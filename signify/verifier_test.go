@@ -2,11 +2,15 @@ package signify
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
 	gosignify "github.com/PlakarKorp/go-signify"
+	"github.com/PlakarKorp/pkg"
 )
 
 const testOrigin = "https://plakar.io/dist/plugins/kloset/"
@@ -266,5 +270,194 @@ func TestTrustStoreFor(t *testing.T) {
 
 	if got := store.For("https://elsewhere.example/"); len(got) != 0 {
 		t.Errorf("expected no keys for an unrelated origin, got %d", len(got))
+	}
+}
+
+func TestVerifyGeneratedSignature(t *testing.T) {
+	content := []byte("hello package\n")
+	pk, _, sig := signedArtifact(t, "pkg.ptar", content)
+
+	res, err := NewVerifier(storeFor(t, pk, testOrigin)).
+		VerifyArtifact(testOrigin, "pkg.ptar", sig, bytes.NewReader(content))
+	if err != nil {
+		t.Fatalf("VerifyArtifact: %v", err)
+	}
+
+	sum := sha256.Sum256(content)
+	if !strings.EqualFold(res.Digest, hex.EncodeToString(sum[:])) {
+		t.Errorf("digest = %s, want %x", res.Digest, sum)
+	}
+	if res.Key.Name != "test" || res.Filename != "pkg.ptar" {
+		t.Errorf("unexpected result %+v", res)
+	}
+}
+
+// Changing the signed checksum list after signing must break the signature:
+// otherwise an attacker could point a valid signature at a different digest.
+func TestVerifyRejectsTamperedMessage(t *testing.T) {
+	content := []byte("hello package\n")
+	pk, _, sig := signedArtifact(t, "pkg.ptar", content)
+
+	evil := []byte("evil package\n")
+	evilSum := sha256.Sum256(evil)
+
+	parsed, err := gosignify.ParseSignature(sig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed.Message = []byte(fmt.Sprintf("SHA256 (pkg.ptar) = %x\n", evilSum))
+	tampered, err := parsed.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = NewVerifier(storeFor(t, pk, testOrigin)).
+		VerifyArtifact(testOrigin, "pkg.ptar", tampered, bytes.NewReader(evil))
+	if !errors.Is(err, gosignify.ErrBadSignature) {
+		t.Errorf("got %v, want ErrBadSignature", err)
+	}
+}
+
+func TestVerifyRejectsTamperedSignatureBytes(t *testing.T) {
+	content := []byte("hello package\n")
+	pk, _, sig := signedArtifact(t, "pkg.ptar", content)
+
+	parsed, err := gosignify.ParseSignature(sig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed.Sig[0] ^= 0xff
+	tampered, err := parsed.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = NewVerifier(storeFor(t, pk, testOrigin)).
+		VerifyArtifact(testOrigin, "pkg.ptar", tampered, bytes.NewReader(content))
+	if !errors.Is(err, gosignify.ErrBadSignature) {
+		t.Errorf("got %v, want ErrBadSignature", err)
+	}
+}
+
+// A trusted key that claims the signature's key number but holds a different
+// ed25519 key must not verify it: the key number is a selector, not proof.
+func TestVerifyRejectsWrongKeyWithSameKeyNum(t *testing.T) {
+	content := []byte("hello package\n")
+	pk, _, sig := signedArtifact(t, "pkg.ptar", content)
+
+	impostor, _, err := gosignify.GenerateKey("impostor")
+	if err != nil {
+		t.Fatal(err)
+	}
+	impostor.KeyNum = pk.KeyNum
+
+	_, err = NewVerifier(storeFor(t, impostor, testOrigin)).
+		VerifyArtifact(testOrigin, "pkg.ptar", sig, bytes.NewReader(content))
+	if !errors.Is(err, gosignify.ErrBadSignature) {
+		t.Errorf("got %v, want ErrBadSignature", err)
+	}
+	if err != nil && !strings.Contains(err.Error(), "test") {
+		t.Errorf("error should name the key that failed, got %v", err)
+	}
+}
+
+func TestVerifyRejectsMalformedSignature(t *testing.T) {
+	pk, _, _ := signedArtifact(t, "pkg.ptar", []byte("x"))
+	v := NewVerifier(storeFor(t, pk, testOrigin))
+
+	for name, sig := range map[string][]byte{
+		"garbage":       []byte("not a signature at all"),
+		"bad base64":    []byte("untrusted comment: x\n!!!!\n"),
+		"short payload": []byte("untrusted comment: x\nRWRkZWFk\n"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			res, err := v.VerifyArtifact(testOrigin, "pkg.ptar", sig, strings.NewReader("x"))
+			if err == nil {
+				t.Fatalf("malformed signature accepted: %+v", res)
+			}
+			if res != nil {
+				t.Errorf("result should be nil on error, got %+v", res)
+			}
+		})
+	}
+}
+
+// A genuinely signed message that is not a checksum list cannot bind any file.
+func TestVerifyRejectsMalformedSignedChecksum(t *testing.T) {
+	pk, sk, err := gosignify.GenerateKey("k")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sig, err := sk.SignEmbedded([]byte("this is not a checksum line\n"), "c").Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = NewVerifier(storeFor(t, pk, testOrigin)).
+		VerifyArtifact(testOrigin, "pkg.ptar", sig, strings.NewReader("x"))
+	if !errors.Is(err, gosignify.ErrMalformedChecksum) {
+		t.Errorf("got %v, want ErrMalformedChecksum", err)
+	}
+}
+
+// Verify is the pkg.Verifier entry point: rejections must wrap
+// pkg.ErrUnverified and still expose the specific cause.
+func TestVerifierImplementsPkgVerifier(t *testing.T) {
+	content := []byte("hello package\n")
+	pk, _, sig := signedArtifact(t, "pkg.ptar", content)
+
+	var v pkg.Verifier = NewVerifier(storeFor(t, pk, testOrigin))
+
+	art := &pkg.Artifact{Filename: "pkg.ptar", Origin: testOrigin, Signature: sig}
+	if err := v.Verify(art, bytes.NewReader(content)); err != nil {
+		t.Fatalf("Verify genuine: %v", err)
+	}
+
+	err := v.Verify(art, strings.NewReader("tampered"))
+	if !errors.Is(err, pkg.ErrUnverified) {
+		t.Errorf("got %v, want pkg.ErrUnverified", err)
+	}
+	if !errors.Is(err, gosignify.ErrDigestMismatch) {
+		t.Errorf("got %v, want it to wrap ErrDigestMismatch", err)
+	}
+	if !strings.Contains(err.Error(), "pkg.ptar") {
+		t.Errorf("error should name the artifact: %v", err)
+	}
+
+	unsigned := &pkg.Artifact{Filename: "pkg.ptar", Origin: testOrigin}
+	err = v.Verify(unsigned, bytes.NewReader(content))
+	if !errors.Is(err, pkg.ErrUnverified) || !errors.Is(err, ErrUnsigned) {
+		t.Errorf("unsigned: got %v, want ErrUnverified wrapping ErrUnsigned", err)
+	}
+
+	other := &pkg.Artifact{Filename: "pkg.ptar", Origin: "https://evil.example/", Signature: sig}
+	err = v.Verify(other, bytes.NewReader(content))
+	if !errors.Is(err, pkg.ErrUnverified) || !errors.Is(err, ErrNoTrustedKey) {
+		t.Errorf("out of scope: got %v, want ErrUnverified wrapping ErrNoTrustedKey", err)
+	}
+}
+
+func TestSigner(t *testing.T) {
+	pk, _, sig := signedArtifact(t, "pkg.ptar", []byte("x"))
+
+	// A key with no scopes is authorised for nothing, but Signer must
+	// still name it: it reports who signed, not whether it is trusted.
+	store := NewTrustStore(&TrustedKey{Name: "rotated-out", Key: pk})
+	v := NewVerifier(store)
+
+	if got := v.Signer(nil); got != "" {
+		t.Errorf("Signer(nil) = %q, want empty", got)
+	}
+	if got := v.Signer([]byte("garbage")); got != "unreadable signature" {
+		t.Errorf("Signer(garbage) = %q", got)
+	}
+	if got := v.Signer(sig); got != "rotated-out" {
+		t.Errorf("Signer = %q, want rotated-out", got)
+	}
+
+	other, _, otherSig := signedArtifact(t, "pkg.ptar", []byte("x"))
+	want := "unknown key " + other.KeyNum.String()
+	if got := v.Signer(otherSig); got != want {
+		t.Errorf("Signer(unknown) = %q, want %q", got, want)
 	}
 }
