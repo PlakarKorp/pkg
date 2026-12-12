@@ -223,3 +223,32 @@ func TestLoadTrustDirRejectsLargeFiles(t *testing.T) {
 		})
 	}
 }
+
+// A user key must not pass for a builtin one by taking its name.
+func TestLoadTrustDirRejectsBuiltinNames(t *testing.T) {
+	builtin := BuiltinKeys()
+	if len(builtin) == 0 {
+		t.Skip("no builtin keys compiled in")
+	}
+
+	cases := []struct {
+		name    string
+		wantErr bool
+	}{
+		{builtin[0].Name, true},
+		{"mine", false},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeFile(t, filepath.Join(dir, tc.name+".pub"), string(fixture(t, "other.pub")))
+			writeFile(t, filepath.Join(dir, tc.name+".scope"), "https://example.com/dist/\n")
+
+			_, err := LoadTrustDir(dir)
+			if (err != nil) != tc.wantErr {
+				t.Errorf("LoadTrustDir: %v, want error %v", err, tc.wantErr)
+			}
+		})
+	}
+}

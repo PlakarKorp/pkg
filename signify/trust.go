@@ -113,7 +113,8 @@ func (t *TrustStore) Verify(origin string, msg []byte, sig *gosignify.Signature)
 
 // LoadTrustDir reads every *.pub in dir, with scopes from a <key>.scope
 // sidecar. A key with no sidecar is an error: scoping is not optional, and its
-// absence is more likely a mistake than intent.
+// absence is more likely a mistake than intent. A key may not take the name
+// of a builtin key.
 func LoadTrustDir(dir string) ([]*TrustedKey, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -131,6 +132,15 @@ func LoadTrustDir(dir string) ([]*TrustedKey, error) {
 		}
 
 		path := filepath.Join(dir, e.Name())
+		name := strings.TrimSuffix(e.Name(), ".pub")
+
+		// Two keys under one name could not be told apart, nor the
+		// builtin one from its impostor.
+		if slices.ContainsFunc(builtinKeys, func(b builtinKey) bool {
+			return b.name == name
+		}) {
+			return nil, fmt.Errorf("%s: %s is the name of a builtin key", path, name)
+		}
 
 		data, err := readTrustFile(path)
 		if err != nil {
@@ -148,7 +158,7 @@ func LoadTrustDir(dir string) ([]*TrustedKey, error) {
 		}
 
 		keys = append(keys, &TrustedKey{
-			Name:   strings.TrimSuffix(e.Name(), ".pub"),
+			Name:   name,
 			Key:    pk,
 			Scopes: scopes,
 		})
