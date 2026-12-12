@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"testing"
 
@@ -459,5 +460,57 @@ func TestSigner(t *testing.T) {
 	want := "unknown key " + other.KeyNum.String()
 	if got := v.Signer(otherSig); got != want {
 		t.Errorf("Signer(unknown) = %q, want %q", got, want)
+	}
+}
+
+func TestAllowUnsigned(t *testing.T) {
+	errRejected := errors.New("rejected")
+
+	cases := []struct {
+		name     string
+		sig      []byte
+		allow    bool
+		wantCall bool
+	}{
+		{"unsigned and allowed", nil, true, false},
+		{"unsigned and not allowed", nil, false, true},
+		{"signed and allowed", []byte("sig"), true, true},
+		{"signed and not allowed", []byte("sig"), false, true},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			art := &pkg.Artifact{Filename: "pkg.ptar", Origin: LocalScope, Signature: tc.sig}
+
+			called := false
+			inner := pkg.VerifierFunc(func(a *pkg.Artifact, rd io.Reader) error {
+				called = true
+				if a != art {
+					t.Errorf("inner verifier got %+v, want the artifact", a)
+				}
+				return errRejected
+			})
+
+			var asked *pkg.Artifact
+			v := AllowUnsigned(inner, func(a *pkg.Artifact) bool {
+				asked = a
+				return tc.allow
+			})
+
+			err := v.Verify(art, strings.NewReader("content"))
+
+			if called != tc.wantCall {
+				t.Errorf("inner verifier called = %v, want %v", called, tc.wantCall)
+			}
+			if tc.wantCall && !errors.Is(err, errRejected) {
+				t.Errorf("got %v, want the inner verifier's error", err)
+			}
+			if !tc.wantCall && err != nil {
+				t.Errorf("got %v, want nil", err)
+			}
+			if tc.sig == nil && asked != art {
+				t.Errorf("allow was asked about %+v, want the artifact", asked)
+			}
+		})
 	}
 }
